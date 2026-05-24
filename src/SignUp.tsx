@@ -37,7 +37,11 @@ const SignUp: React.FC = () => {
   const validate = (): FormErrors => {
     const errs: FormErrors = {};
     if (!form.displayName.trim()) errs.displayName = 'Name is required.';
-    if (!form.role.trim()) errs.role = 'Role is required.';
+    if (!form.role.trim()) {
+      errs.role = 'Role is required.';
+    } else if (!['editor', 'viewer'].includes(form.role.trim().toLowerCase())) {
+      errs.role = 'Role must be Editor or Viewer.';
+    }
     if (!form.email.trim()) {
       errs.email = 'Email is required.';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
@@ -78,7 +82,7 @@ const SignUp: React.FC = () => {
       await setDoc(doc(db, 'users', userCredential.user.uid), {
         displayName: form.displayName,
         email: form.email,
-        role: form.role.trim(),
+        role: form.role.trim().toLowerCase(),
         createdAt: new Date().toISOString(),
       });
       navigate('/dashboard', { replace: true });
@@ -124,7 +128,7 @@ const SignUp: React.FC = () => {
               id="role"
               name="role"
               type="text"
-              placeholder="e.g. Admin, Editor, Viewer"
+              placeholder="e.g. editor, viewer"
               value={form.role}
               onChange={handleChange}
               className={`signup-input${errors.role ? ' signup-input--error' : ''}`}

@@ -15,12 +15,13 @@ import {
   type OnConnect,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { EditableInputNode, EditableDefaultNode, EditableOutputNode } from './EditableNode';
 import {
   createDiagram,
+  getDiagram,
   saveDiagram,
   renameDiagram,
   type DiagramNode,
@@ -45,7 +46,7 @@ const nextId = () => `node_${_id++}`;
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-const DiagramCanvas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+const DiagramCanvas: React.FC<{ onBack: () => void; existingId?: string }> = ({ onBack, existingId }) => {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const { screenToFlowPosition } = useReactFlow();
@@ -55,6 +56,7 @@ const DiagramCanvas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [diagramName, setDiagramName] = useState('Untitled Diagram');
   const [diagramId, setDiagramId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [isLoading, setIsLoading] = useState(!!existingId);
 
   useEffect(() => {
     const user = auth.currentUser;
@@ -63,6 +65,18 @@ const DiagramCanvas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       if (snap.exists()) setRole((snap.data().role as string) ?? '');
     });
   }, []);
+
+  useEffect(() => {
+    if (!existingId) return;
+    setIsLoading(true);
+    getDiagram(existingId).then((diagram) => {
+      if (!diagram) return;
+      setDiagramName(diagram.name);
+      setDiagramId(diagram.id);
+      setNodes(diagram.nodes as unknown as Node[]);
+      setEdges(diagram.edges as unknown as Edge[]);
+    }).finally(() => setIsLoading(false));
+  }, [existingId, setNodes, setEdges]);
 
   const handleSave = async () => {
     const user = auth.currentUser;
@@ -120,6 +134,10 @@ const DiagramCanvas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     saveStatus === 'saved'  ? 'Saved ✓' :
     saveStatus === 'error'  ? 'Error ✗' : 'Save';
 
+  if (isLoading) {
+    return <div className="diagram-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Loading diagram…</div>;
+  }
+
   return (
     <div className="diagram-root">
       <header className="diagram-header">
@@ -142,24 +160,26 @@ const DiagramCanvas: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       </header>
 
       <div className="diagram-body">
-        <aside className="sidebar">
-          <p className="sidebar-heading">Nodes</p>
-          <p className="sidebar-hint">Drag onto the canvas to add</p>
-          {SIDEBAR_NODES.map((n) => (
-            <div
-              key={n.type}
-              className="node-item"
-              draggable
-              onDragStart={(e) => onDragStart(e, n.type)}
-            >
-              <span className="node-icon">{n.icon}</span>
-              <div className="node-text">
-                <span className="node-label">{n.label}</span>
-                <span className="node-desc">{n.description}</span>
+        {isEditor && (
+          <aside className="sidebar">
+            <p className="sidebar-heading">Nodes</p>
+            <p className="sidebar-hint">Drag onto the canvas to add</p>
+            {SIDEBAR_NODES.map((n) => (
+              <div
+                key={n.type}
+                className="node-item"
+                draggable
+                onDragStart={(e) => onDragStart(e, n.type)}
+              >
+                <span className="node-icon">{n.icon}</span>
+                <div className="node-text">
+                  <span className="node-label">{n.label}</span>
+                  <span className="node-desc">{n.description}</span>
+                </div>
               </div>
-            </div>
-          ))}
-        </aside>
+            ))}
+          </aside>
+        )}
 
         <div className="diagram-canvas" ref={wrapperRef}>
           <ReactFlow
@@ -188,6 +208,16 @@ const NewDiagram: React.FC = () => {
   return (
     <ReactFlowProvider>
       <DiagramCanvas onBack={() => navigate('/dashboard')} />
+    </ReactFlowProvider>
+  );
+};
+
+export const ExistingDiagram: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  return (
+    <ReactFlowProvider>
+      <DiagramCanvas onBack={() => navigate('/dashboard')} existingId={id} />
     </ReactFlowProvider>
   );
 };

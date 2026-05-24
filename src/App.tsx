@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SignUp from './SignUp';
 import Login from './Login';
 import Dashboard from './Dashboard';
-import NewDiagram from './NewDiagram';
+import NewDiagram, { ExistingDiagram } from './NewDiagram';
 import ProtectedRoute from './ProtectedRoute';
 
 function App() {
@@ -26,6 +26,14 @@ function App() {
           element={
             <ProtectedRoute>
               <NewDiagram />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/diagram/:id"
+          element={
+            <ProtectedRoute>
+              <ExistingDiagram />
             </ProtectedRoute>
           }
         />

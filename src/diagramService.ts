@@ -65,6 +65,13 @@ export const createDiagram = async (
   return ref.id;
 };
 
+export const getAllDiagrams = async (): Promise<Diagram[]> => {
+  const snap = await getDocs(collection(db, DIAGRAMS));
+  return snap.docs
+    .map(fromDoc)
+    .sort((a, b) => b.updatedAt.toMillis() - a.updatedAt.toMillis());
+};
+
 export const getUserDiagrams = async (userId: string): Promise<Diagram[]> => {
   const q = query(
     collection(db, DIAGRAMS),

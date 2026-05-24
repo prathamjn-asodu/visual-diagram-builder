@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { signOut, onAuthStateChanged, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { getUserDiagrams, type Diagram } from './diagramService';
+import { getAllDiagrams, getUserDiagrams, type Diagram } from './diagramService';
 import { useNavigate } from 'react-router-dom';
 import { auth, db } from './firebase';
 import './Dashboard.css';
 
 const QUICK_ACTIONS = [
   { icon: '＋', label: 'New Diagram', description: 'Start from a blank canvas' },
-  { icon: '⎘', label: 'Use Template', description: 'Pick from pre-built layouts' },
-  { icon: '⬆', label: 'Import', description: 'Import an existing diagram' },
 ];
 
 const relativeTime = (date: Date): string => {
@@ -34,11 +32,14 @@ const Dashboard: React.FC = () => {
       setUser(currentUser);
       if (currentUser) {
         const snap = await getDoc(doc(db, 'users', currentUser.uid));
-        if (snap.exists()) setRole((snap.data().role as string) ?? '');
+        const userRole = snap.exists() ? ((snap.data().role as string) ?? '') : '';
+        if (snap.exists()) setRole(userRole);
         setDiagramsLoading(true);
         setDiagramsError(null);
         try {
-          const diagrams = await getUserDiagrams(currentUser.uid);
+          const diagrams = userRole.toLowerCase() === 'viewer'
+            ? await getAllDiagrams()
+            : await getUserDiagrams(currentUser.uid);
           setRecentDiagrams(diagrams);
         } catch (err) {
           setDiagramsError(err instanceof Error ? err.message : 'Failed to load diagrams.');
